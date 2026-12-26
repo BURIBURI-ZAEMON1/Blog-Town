@@ -62,6 +62,7 @@ export type SceneState = Pick<
   | 'tourPostIds'
   | 'readPostIds'
   | 'autoChatterEnabled'
+  | 'highDefinition'
   | 'colorMode'
   | 'reducedMotion'
   | 'season'
@@ -84,10 +85,12 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
   const buildStarted=performance.now();
   const mobile=window.matchMedia('(max-width: 720px)').matches;
   const engine=new Engine(canvas,true,{stencil:true,preserveDrawingBuffer:false,powerPreference:'default'});
-  // A 1.25 DPR ceiling keeps bevel highlights crisp while avoiding the 2.25x
-  // render-target cost that a 1.5 DPR cap caused on Retina displays.
-  const maxDpr = mobile ? 1 : 1.25;
-  engine.setHardwareScalingLevel(1/Math.min(window.devicePixelRatio,maxDpr));
+  const setResolution=(hd=false)=>{
+    const standard=Math.min(window.devicePixelRatio,mobile?1:1.25);
+    const ratio=hd ? Math.min(2,Math.max(1.5,window.devicePixelRatio)) : standard;
+    engine.setHardwareScalingLevel(1/ratio);
+  };
+  setResolution(initial.highDefinition);
   let disposed=false;
   let paused=false;
   let inView=true,visible=!document.hidden,lastFrame=0,renderBurst=8;
@@ -424,6 +427,10 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
     if(nextNight!==townNight){townNight=nextNight;considerNightVisitor();}
   }
   function update(next:SceneState) {
+    if(next.highDefinition!==state.highDefinition){
+      setResolution(next.highDefinition);
+      requestDraw();
+    }
     const seasonChanged=next.season!==state.season;
     const environmentChanged=next.colorMode!==state.colorMode||seasonChanged||next.reducedMotion!==state.reducedMotion;
     if(seasonChanged) {

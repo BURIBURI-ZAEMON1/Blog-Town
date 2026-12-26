@@ -22,6 +22,7 @@ interface SiteConfig {
   logo: string;
   language: string;
   townSeed: string;
+  autoChatterEnabled: boolean;
   /** Optional actual launch date (YYYY-MM-DD); otherwise days are measured from the first post. */
   launchDate?: string;
   profile: {
@@ -42,6 +43,7 @@ export const siteConfig: SiteConfig = {
   siteUrl: 'https://example.com/', // 必填：部署后的完整站点地址，必须以 http:// 或 https:// 开头并建议以 / 结尾。
   logo: '/assets/profile/logo.svg', // 必填：网站 Logo；请替换 public/assets/profile/logo.svg，或填写 public 下其他图片的根路径。
   language: 'zh-CN', // 必填：HTML lang 值，例如 zh-CN、en-US。
+  autoChatterEnabled: false, // 居民自动闲聊和文章推荐，关闭后仍可点击居民对话。
   townSeed: 'town-blog-framework-v1', // 可选：小镇布局随机种子；修改后文章建筑的位置与外观会重新排列。
   profile: {
     name: '请填写作者名称', // 必填：个人资料区显示的作者名，也会写入页面 author 元信息。

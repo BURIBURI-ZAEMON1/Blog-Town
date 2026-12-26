@@ -68,6 +68,7 @@ export default function TownScene(props: TownSceneLifecycleProps) {
     props.tourPostIds,
     props.readPostIds,
     props.autoChatterEnabled,
+    props.highDefinition,
     props.posts,
     ready,
   ]);

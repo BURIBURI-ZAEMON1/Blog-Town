@@ -70,6 +70,7 @@ export type TownSceneProps = {
   tourPostIds?: readonly string[];
   readPostIds?: readonly string[];
   autoChatterEnabled?: boolean;
+  highDefinition?: boolean;
   colorMode: 'day' | 'night';
   season: Season;
   reducedMotion: boolean;
