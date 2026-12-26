@@ -492,7 +492,11 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
   };
   let flightTarget:TownTarget|undefined;
   let focusFlight: { from: TownCameraPose; to: Vector3; started:number; onComplete:()=>void; onCancel?:()=>void } | undefined;
+  let cameraGlide: { from: TownCameraPose; to: TownCameraPose; started: number; duration: number } | undefined;
+  const easeQuint=(t:number)=>t*t*t*(10+t*(-15+6*t));
+  const cancelGlide=()=>{cameraGlide=undefined;};
   function cancelFocus(){
+    cancelGlide();
     const cancel=focusFlight?.onCancel;
     if(focusFlight){delete canvas.dataset.focusPost;delete canvas.dataset.focusProgress;}
     const held=flightTarget;focusFlight=undefined;flightTarget=undefined;
@@ -537,7 +541,7 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
     const data=hit?.hit?hit.pickedMesh?.metadata:undefined;
     return data?.citizen!==undefined?{citizen:Number(data.citizen)}:data?.townTarget as TownTarget|undefined;
   }
-  const onWheel=(e:WheelEvent)=>{e.preventDefault();if(focusFlight){if(!focusFlight.onCancel)return;cancelFocus();}applyZoom(zoom-e.deltaY*0.0015);clearHover();};
+  const onWheel=(e:WheelEvent)=>{e.preventDefault();cancelGlide();if(focusFlight){if(!focusFlight.onCancel)return;cancelFocus();}applyZoom(zoom-e.deltaY*0.0015);clearHover();};
   const onMove=(e:PointerEvent)=>{
     if(focusFlight)return;
     if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});
@@ -574,6 +578,7 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
   const onLeave=(e:PointerEvent)=>{if(e.pointerType!=='mouse')return;clearHover();if(!down)canvas.style.cursor='grab';};
   let down:{x:number;y:number;lastX:number;lastY:number;pointerId:number;moved:boolean}|undefined;
   const onDown=(e:PointerEvent)=>{
+    cancelGlide();
     if(focusFlight){if(!focusFlight.onCancel)return;cancelFocus();}
     if(e.button!==0||(e.pointerType==='mouse'&&!e.isPrimary))return;
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});
@@ -675,7 +680,7 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
   }
   function render(){
     if(disposed||paused||!inView||!visible)return;
-    const now=performance.now();if(now-lastFrame<(focusFlight?1000/60:mobile?1000/24:1000/30))return;
+    const now=performance.now();if(now-lastFrame<(focusFlight||cameraGlide?1000/60:mobile?1000/24:1000/30))return;
     const frameSeconds=lastFrame?(now-lastFrame)/1000:0.016;
     const dt=Math.min(0.05,frameSeconds);lastFrame=now;elapsed+=dt;
     let completedFocus:(()=>void)|undefined;
@@ -686,6 +691,17 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
       camera.target.set(pose.x,pose.y,pose.z);
       canvas.dataset.focusProgress=String(Math.min(1,age/ARTICLE_FOCUS_MS));
       if(age>=ARTICLE_FOCUS_MS){completedFocus=focusFlight.onComplete;focusFlight=undefined;}
+    }else if(cameraGlide){
+      const t=Math.min(1,(now-cameraGlide.started)/cameraGlide.duration);
+      const k=easeQuint(t);
+      applyZoom(cameraGlide.from.zoom+(cameraGlide.to.zoom-cameraGlide.from.zoom)*k);
+      camera.target.set(
+        cameraGlide.from.x+(cameraGlide.to.x-cameraGlide.from.x)*k,
+        cameraGlide.from.y+(cameraGlide.to.y-cameraGlide.from.y)*k,
+        cameraGlide.from.z+(cameraGlide.to.z-cameraGlide.from.z)*k,
+      );
+      clampCameraTarget();
+      if(t>=1)cameraGlide=undefined;
     }
     scene.updateTransformMatrix();
     const transform=scene.getTransformMatrix();
@@ -939,9 +955,9 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
       window.setTimeout(()=>{void initVisualEffects();},mobile?350:0);
     }
     if(ao&&renderCost>55){slowRenderFrames++;if(slowRenderFrames>=4){ao.dispose();ao=undefined;canvas.dataset.adaptiveAo='off';}}else slowRenderFrames=Math.max(0,slowRenderFrames-1);
-    if(frames===1||focusFlight||completedFocus||viewChanged||edgeMoved||now-lastDiagnostics>500)publishDiagnostics(now);
+    if(frames===1||focusFlight||cameraGlide||completedFocus||viewChanged||edgeMoved||now-lastDiagnostics>500)publishDiagnostics(now);
     completedFocus?.();
-    if(state.reducedMotion&&!glassAnimating&&--renderBurst<=0&&now>=lightUntil&&firstFramePublished&&effectsReady&&scene.isReady()&&engine.areAllEffectsReady()){
+    if(state.reducedMotion&&!cameraGlide&&!glassAnimating&&--renderBurst<=0&&now>=lightUntil&&firstFramePublished&&effectsReady&&scene.isReady()&&engine.areAllEffectsReady()){
       engine.stopRenderLoop(render);canvas.dataset.renderLoop='idle';publishDiagnostics(now);
       // A static town sleeps between minute boundaries; weather slots align too.
       weatherWakeTimer=window.setTimeout(requestDraw,60000-Date.now()%60000+1);
@@ -972,12 +988,39 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
     if(canvas.clientWidth>0&&canvas.clientHeight>0)fit(true);
     requestDraw();
   }
+  function panToPoint(x:number,z:number,targetZoom?:number){
+    if(disposed)return;
+    cancelGlide();
+    if(focusFlight){if(!focusFlight.onCancel)return;cancelFocus();}
+    clearHover();
+    const nextZoom=clampZoom(targetZoom??zoom);
+    const panBounds=getCameraPanBounds(
+      townTerrainBounds,camera.alpha,camera.beta,
+      camera.orthoRight!-camera.orthoLeft!,camera.orthoTop!-camera.orthoBottom!,
+    );
+    const clamped=clampToTownTerrain(clampToPanBounds({x,z},panBounds));
+    if(state.reducedMotion||paused||!inView||!visible||!firstFramePublished){
+      applyZoom(nextZoom);
+      camera.target.set(clamped.x,0.2,clamped.z);
+      clampCameraTarget();
+      scene.updateTransformMatrix();
+      requestDraw();
+      return;
+    }
+    cameraGlide={
+      from:getCameraPose(),
+      to:{x:clamped.x,y:0.2,z:clamped.z,zoom:nextZoom},
+      started:performance.now(),
+      duration:560,
+    };
+    requestDraw();
+  }
   const syncVisibility=()=>{if(!paused&&inView&&visible){lastFrame=0;requestDraw();}else{engine.stopRenderLoop(render);window.clearTimeout(weatherWakeTimer);weatherWakeTimer=undefined;canvas.dataset.renderLoop='paused';}};
   const observer=new IntersectionObserver(([entry])=>{inView=!!entry?.isIntersecting;syncVisibility();if(!inView&&focusFlight){const complete=focusFlight.onCancel?undefined:focusFlight.onComplete;cancelFocus();complete?.();}});observer.observe(canvas);
   const onVisibility=()=>{visible=!document.hidden;syncVisibility();if(!visible&&focusFlight){const complete=focusFlight.onCancel?undefined:focusFlight.onComplete;cancelFocus();complete?.();}};document.addEventListener('visibilitychange',onVisibility);
   if(!paused&&inView&&visible){canvas.dataset.renderLoop='active';engine.runRenderLoop(render);}
   return {
-    update,getCameraPose,setCameraPose,captureReturnView,focusPost,focusPlace,cancelFocus,setPaused,
+    update,getCameraPose,setCameraPose,captureReturnView,focusPost,focusPlace,cancelFocus,setPaused,panToPoint,
     dispose(){cancelFocus();disposed=true;window.clearTimeout(weatherWakeTimer);engine.stopRenderLoop(render);resize.disconnect();observer.disconnect();document.removeEventListener('visibilitychange',onVisibility);canvas.removeEventListener('wheel',onWheel);canvas.removeEventListener('pointermove',onMove);canvas.removeEventListener('pointerleave',onLeave);canvas.removeEventListener('pointerdown',onDown);canvas.removeEventListener('pointerup',onUp);canvas.removeEventListener('pointercancel',onCancel);pointers.clear();pinch=undefined;down=undefined;ao?.dispose();atmosphere.dispose();trails.dispose();seasons.dispose();weather.dispose();scene.dispose();engine.dispose();},
   };
 }

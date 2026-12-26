@@ -6,7 +6,7 @@ import TownPostNotices from './TownPostNotices';
 import TownChatterBubbles from './TownChatterBubbles';
 import type { PostNoticeFrame } from '../data/town-post-notices';
 export type { TownPost, TownPostSummary, TownPostContent, SceneAnchor } from '../scene/brick-town/types';
-export type TownSceneHandle = Pick<ReturnType<typeof mountBrickTown>, 'getCameraPose' | 'setCameraPose' | 'captureReturnView' | 'focusPost' | 'focusPlace' | 'cancelFocus' | 'setPaused'>;
+export type TownSceneHandle = Pick<ReturnType<typeof mountBrickTown>, 'getCameraPose' | 'setCameraPose' | 'captureReturnView' | 'focusPost' | 'focusPlace' | 'cancelFocus' | 'setPaused' | 'panToPoint'>;
 
 type TownSceneLifecycleProps = TownSceneProps & {
   active?: boolean;

@@ -16,12 +16,14 @@ import ArchiveView from './ArchiveView';
 import ArticleView from './ArticleView';
 import ImageLightbox, { type LightboxImage } from './ImageLightbox';
 import TownChronicleCard from './TownChronicleCard';
+import TownStageOverlays from './TownStageOverlays';
 import { usePageViews } from './useViewCounts';
 import { friendLinks, siteConfig, type FriendLink } from '../config/site';
 import type { TownLayout } from '../data/town-layout';
 import {
   buildAutoTourRoutes,
   getRelatedPostIds,
+  type TownTourRoute,
 } from '../data/town-relations';
 import { getSeasonForDate, SEASON_ORDER, SEASON_PROFILES, type Season } from '../data/town-seasons';
 
@@ -47,16 +49,26 @@ const TownScene = lazy(async () => {
 
 type TownStageProps = TownSceneProps & {
   sceneRef: React.RefObject<TownSceneHandle | null>;
+  sortedPosts: TownPostSummary[];
+  tours: readonly TownTourRoute[];
+  activeTourId?: string;
+  hoveredPostId?: string;
   hoveredPost?: TownPostSummary;
   hoverAnchor?: SceneAnchor;
   touchPost?: TownPostSummary;
   touchPlaceId?: string;
+  chronicleOpen?: boolean;
+  onSelectTour: (tourId?: string) => void;
+  onNextTourStop: () => void;
+  onHoverPost: (id?: string) => void;
+  onPrefetch: (id: string) => void;
+  onOpenArticle: (id: string) => void;
   onCloseTouchPreview: () => void;
   onSceneReady: () => void;
   onSceneError: () => void;
 };
 
-function TownStage({ sceneRef, hoveredPost, hoverAnchor, touchPost, touchPlaceId, onCloseTouchPreview, onSceneReady, onSceneError, ...sceneProps }: TownStageProps) {
+function TownStage({ sceneRef, sortedPosts, tours, activeTourId, hoveredPostId, hoveredPost, hoverAnchor, touchPost, touchPlaceId, chronicleOpen, onSelectTour, onNextTourStop, onHoverPost, onPrefetch, onOpenArticle, onCloseTouchPreview, onSceneReady, onSceneError, ...sceneProps }: TownStageProps) {
   const [settled, setSettled] = useState(false);
   const settle = () => {
     setSettled(true);
@@ -75,6 +87,22 @@ function TownStage({ sceneRef, hoveredPost, hoverAnchor, touchPost, touchPlaceId
       />
     </Suspense>
     <TownLoading ready={settled} reducedMotion={sceneProps.reducedMotion} />
+    {sceneProps.active !== false && (
+      <TownStageOverlays
+        posts={sortedPosts}
+        tours={tours}
+        activeTourId={activeTourId}
+        readPostIds={sceneProps.readPostIds}
+        hoveredPostId={hoveredPostId}
+        onSelectTour={onSelectTour}
+        onNextTourStop={onNextTourStop}
+        onHoverPost={onHoverPost}
+        onPrefetch={onPrefetch}
+        onOpenArticle={onOpenArticle}
+        hiddenByOverlay={Boolean(touchPost || touchPlaceId || chronicleOpen)}
+        ready={settled}
+      />
+    )}
     {sceneProps.active !== false && <TownTooltip post={hoveredPost} anchor={hoverAnchor} />}
     {sceneProps.active !== false && (touchPost || touchPlaceId) && <div className="town-touch-preview" role="region" aria-label="建筑简介预览">
       <button className="touch-preview-close" aria-label="关闭建筑预览" onClick={onCloseTouchPreview}>{icon('close')}</button>
@@ -185,7 +213,8 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
   const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
   const [autoChatterEnabled, setAutoChatterEnabled] = useState(false);
   const [chronicleOpen, setChronicleOpen] = useState(false);
-  const [activeTourIndex, setActiveTourIndex] = useState<number>(-1);
+  const [activeTourId, setActiveTourId] = useState<string>();
+  const tourStopCursorRef = useRef(-1);
 
   const loadArticle = useCallback((id: string): Promise<ArticleSection[]> => {
     if (contentCache.current[id]) return Promise.resolve(contentCache.current[id]);
@@ -374,7 +403,46 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
   const highlightCategory = previewCategory ?? activeCategory;
   const highlightTag = previewTag ?? activeTag;
   const tourRoutes = useMemo(() => buildAutoTourRoutes(posts), [posts]);
-  const activeTour = activeTourIndex >= 0 && activeTourIndex < tourRoutes.length ? tourRoutes[activeTourIndex] : undefined;
+  const activeTour = useMemo(
+    () => (activeTourId ? tourRoutes.find((route) => route.id === activeTourId) : undefined),
+    [activeTourId, tourRoutes],
+  );
+  const selectTour = useCallback((tourId?: string) => {
+    setActiveTourId(tourId);
+    tourStopCursorRef.current = -1;
+    if (!tourId) return;
+    const chosen = tourRoutes.find((route) => route.id === tourId);
+    const firstId = chosen?.postIds.find((id) => postMap.has(id));
+    if (firstId && resolvedLayout) {
+      const plot = resolvedLayout.plots.find((p) => p.postId === firstId || p.seriesPostIds?.includes(firstId));
+      if (plot && townSceneRef.current) {
+        tourStopCursorRef.current = 0;
+        townSceneRef.current.panToPoint(plot.x, plot.z, 1.8);
+      }
+    }
+  }, [postMap, resolvedLayout, tourRoutes]);
+  const goToNextTourStop = useCallback(() => {
+    if (!activeTour) return;
+    const validStops = activeTour.postIds.filter((id) => postMap.has(id));
+    if (!validStops.length) return;
+    const readSet = new Set(readPostIds);
+    let nextIdx = -1;
+    for (let step = 1; step <= validStops.length; step++) {
+      const idx = (tourStopCursorRef.current + step + validStops.length) % validStops.length;
+      if (!readSet.has(validStops[idx])) {
+        nextIdx = idx;
+        break;
+      }
+    }
+    if (nextIdx < 0) nextIdx = (tourStopCursorRef.current + 1) % validStops.length;
+    tourStopCursorRef.current = nextIdx;
+    const stopId = validStops[nextIdx];
+    prefetchArticle(stopId);
+    setHoveredTarget({ kind: 'post', id: stopId });
+    setHoverAnchor(undefined);
+    const plot = resolvedLayout?.plots.find((p) => p.postId === stopId || p.seriesPostIds?.includes(stopId));
+    if (plot) townSceneRef.current?.panToPoint(plot.x, plot.z, 1.9);
+  }, [activeTour, postMap, prefetchArticle, readPostIds, resolvedLayout]);
   const activeSceneTarget = touchTarget ?? hoveredTarget;
   const arcSource = !activeTour && activeSceneTarget?.kind === 'post' ? activeSceneTarget : undefined;
   const relatedPostIds = useMemo(() => arcSource ? getRelatedPostIds(arcSource.id, posts) : undefined, [arcSource, posts]);
@@ -454,7 +522,7 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
         townSceneRef.current?.cancelFocus();
         pendingPlace.current = undefined;
         setChronicleOpen(false);
-        setActiveTourIndex(-1);
+        setActiveTourId(undefined);
         setSearchOpen(false);
         inputRef.current?.blur();
         setHoveredTarget(undefined);
@@ -759,15 +827,14 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
         {(surface === 'town' || (!isMobile && hasEnteredTown)) && <section className="town-home" hidden={surface !== 'town'} aria-hidden={surface !== 'town' ? true : undefined}>
           <h1 className="visually-hidden">{siteConfig.title} — {siteConfig.tagline}</h1>
           {resolvedLayout ? (
-            <TownStage active={surface === 'town'} initialCamera={navigation.restore?.camera} onSceneError={finishPlace} onSceneReady={focusPlace} target={touchTarget ?? hoveredTarget} matchingPostIds={matchingPostIds} arcSource={arcSource} relatedPostIds={relatedPostIds} tourPostIds={activeTour?.postIds} readPostIds={readPostIds} autoChatterEnabled={autoChatterEnabled} onHoverTarget={onHoverTarget} onResolveTargetAnchor={onResolveTargetAnchor} onSelectTarget={selectSceneTarget} sceneRef={townSceneRef} posts={posts} layout={resolvedLayout} newPostIds={newPostIds} guidePostId={guidePostId} onTownExplored={markExplored} season={season} colorMode={colorMode} reducedMotion={reducedMotion} hoveredPost={hoveredPost} hoverAnchor={hoverAnchor} touchPost={touchPost} touchPlaceId={touchPlaceId} onCloseTouchPreview={() => setTouchTarget(undefined)} />
+            <TownStage active={surface === 'town'} initialCamera={navigation.restore?.camera} onSceneError={finishPlace} onSceneReady={focusPlace} target={touchTarget ?? hoveredTarget} matchingPostIds={matchingPostIds} arcSource={arcSource} relatedPostIds={relatedPostIds} tourPostIds={activeTour?.postIds} readPostIds={readPostIds} autoChatterEnabled={autoChatterEnabled} onHoverTarget={onHoverTarget} onResolveTargetAnchor={onResolveTargetAnchor} onSelectTarget={selectSceneTarget} sceneRef={townSceneRef} posts={posts} sortedPosts={sortedPosts} tours={tourRoutes} activeTourId={activeTour?.id} hoveredPostId={hoveredPostId} chronicleOpen={chronicleOpen} onSelectTour={selectTour} onNextTourStop={goToNextTourStop} onHoverPost={onSidebarPostHover} onPrefetch={prefetchArticle} onOpenArticle={openArticle} layout={resolvedLayout} newPostIds={newPostIds} guidePostId={guidePostId} onTownExplored={markExplored} season={season} colorMode={colorMode} reducedMotion={reducedMotion} hoveredPost={hoveredPost} hoverAnchor={hoverAnchor} touchPost={touchPost} touchPlaceId={touchPlaceId} onCloseTouchPreview={() => setTouchTarget(undefined)} />
           ) : layoutError ? (
             <EmptyView title="小镇地图暂时无法载入" copy="地图布局请求失败，请重试或前往档案页阅读。" action="重新载入地图" onAction={() => { setLayoutError(false); setLayoutRetry((value) => value + 1); }} />
           ) : (
             <div className="town-stage-wrap"><TownLoading ready={false} reducedMotion={reducedMotion} /></div>
           )}
-          {resolvedLayout && <div className="town-actions">
-            {tourRoutes.length > 0 && <button type="button" className={`town-caption-action ${activeTour ? 'is-active' : ''}`} onClick={() => setActiveTourIndex((idx) => (idx + 1 >= tourRoutes.length ? -1 : idx + 1))}>{icon('route')}<span>{activeTour ? `导览：${activeTour.label}` : '路线导览'}</span></button>}
-            {!reducedMotion && <button type="button" className={`town-caption-action ${autoChatterEnabled ? 'is-active' : ''}`} aria-pressed={autoChatterEnabled} onClick={() => setAutoChatterEnabled((value) => !value)}>{icon('bubble')}<span>{autoChatterEnabled ? '自动闲聊开' : '自动闲聊关'}</span></button>}
+          {resolvedLayout && !reducedMotion && <div className="town-actions">
+            <button type="button" className={`town-caption-action ${autoChatterEnabled ? 'is-active' : ''}`} aria-pressed={autoChatterEnabled} onClick={() => setAutoChatterEnabled((value) => !value)}>{icon('bubble')}<span>{autoChatterEnabled ? '自动闲聊开' : '自动闲聊关'}</span></button>
           </div>}
           <p className="mobile-town-hint">点击建筑预览，再次点击或选择「阅读文章」打开；单指任意方向拖动小镇，双指捏合缩放。在小镇外滑动可浏览页面。</p>
           <div className="town-mobile-support">
@@ -839,7 +906,7 @@ function TownTooltip({ post, anchor }: { post?: TownPostSummary; anchor?: SceneA
   </div>;
 }
 
-function RecentPosts({ posts, hasFilter, onOpen, onPrefetch, onClear }: { posts: TownPostSummary[]; hasFilter: boolean; onOpen: (id: string) => void; onPrefetch: (id: string) => void; onClear: () => void }) { return <section className="recent-posts"><header><div><span className="section-eyebrow">RECENT NOTES</span><h2>{hasFilter ? '当前筛选下的最近笔记' : '最近写下的几件事'}</h2></div><span className="recent-count">{String(posts.length).padStart(2, '0')} / notes</span></header>{posts.length ? <div className="recent-grid">{posts.map((post) => <a key={post.id} className="recent-card" href={`/posts/${encodeURIComponent(post.id)}/`} onPointerEnter={() => onPrefetch(post.id)} onFocus={() => onPrefetch(post.id)} onClick={(event) => handleInternalClick(event, () => onOpen(post.id))}><span className="card-top"><span>{post.category}</span><span>{formatDate(post.date)}</span></span><strong>{post.title}</strong><p>{post.description}</p><span className="card-bottom">#{post.tags[0]} <i /> 阅读 {post.readingTime} 分钟 {icon('arrow')}</span></a>)}</div> : <EmptyView title="这条路暂时没有笔记" copy="换一个筛选条件，或者回到地图看看别的房子。" action="清除筛选" onAction={onClear} />}</section>; }
+function RecentPosts({ posts, hasFilter, onOpen, onPrefetch, onClear }: { posts: TownPostSummary[]; hasFilter: boolean; onOpen: (id: string) => void; onPrefetch: (id: string) => void; onClear: () => void }) { return <section className="recent-posts"><header><div><span className="section-eyebrow">RECENT NOTES</span><h2>{hasFilter ? '当前筛选下的最近笔记' : '最近更新文章'}</h2></div><span className="recent-count">{String(posts.length).padStart(2, '0')} / notes</span></header>{posts.length ? <div className="recent-grid">{posts.map((post) => <a key={post.id} className="recent-card" href={`/posts/${encodeURIComponent(post.id)}/`} onPointerEnter={() => onPrefetch(post.id)} onFocus={() => onPrefetch(post.id)} onClick={(event) => handleInternalClick(event, () => onOpen(post.id))}><span className="card-top"><span>{post.category}</span><span>{formatDate(post.date)}</span></span><strong>{post.title}</strong><p>{post.description}</p><span className="card-bottom">{post.tags[0] ? <><span>#{post.tags[0]}</span><i /></> : null}<span>{post.wordCount.toLocaleString()} 字</span><i /><span>约 {post.readingTime} 分钟</span>{icon('arrow')}</span></a>)}</div> : <EmptyView title="这条路暂时没有笔记" copy="换一个筛选条件，或者回到地图看看别的房子。" action="清除筛选" onAction={onClear} />}</section>; }
 
 function ArchiveHeading({ postCount }: { postCount: number }) {
   return <header className="archive-heading archive-shell-heading"><div><span className="section-eyebrow">THE ARCHIVE · {String(postCount).padStart(2, '0')} NOTES</span><h1>文章档案</h1></div></header>;
