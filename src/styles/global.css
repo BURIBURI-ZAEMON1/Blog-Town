@@ -1691,3 +1691,30 @@ a.touch-preview-read,
 @media (max-width: 720px) {
   .town-chronicle-stats { grid-template-columns: 1fr; }
 }
+
+/* Collapsible Desktop Sidebar & Enhanced Building Preview Cards */
+.desktop-sidebar-toggle { display: none; }
+@media (min-width: 721px) {
+  .topnav { grid-template-columns: auto auto auto minmax(0, 1fr) auto; }
+  .desktop-sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; transition: color .18s ease, border-color .18s ease, background-color .18s ease; }
+  .desktop-sidebar-toggle:hover, .desktop-sidebar-toggle.is-collapsed { color: var(--ink); border-color: var(--line-strong); background: color-mix(in srgb, var(--paper-2) 65%, transparent); }
+  .sidebar { transition: transform .24s ease; }
+  .main-surface { transition: margin-left .24s ease, width .24s ease; }
+  .app-shell.is-sidebar-collapsed .sidebar { transform: translateX(-100%); pointer-events: none; }
+  .app-shell.is-sidebar-collapsed .main-surface { margin-left: 0; width: 100%; }
+}
+
+.town-preview-card { width: 276px; transform: none; padding: 14px 15px 13px; }
+.town-preview-card::before { display: none; }
+.town-preview-card .tooltip-meta,
+.town-touch-preview .tooltip-meta { font-size: 11px; gap: 8px; }
+.town-preview-card strong,
+.town-touch-preview strong { font-size: 15px; line-height: 1.45; }
+.town-preview-card p,
+.town-touch-preview p { font-size: 12px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.town-preview-card .tooltip-tags,
+.town-touch-preview .tooltip-tags { flex-wrap: wrap; gap: 6px; font-size: 11px; margin-top: 2px; }
+.preview-cover { width: 100%; aspect-ratio: 16 / 9; margin-bottom: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--paper-2); }
+.preview-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.preview-series { display: inline-flex; align-items: center; margin-bottom: 6px; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--paper-2) 72%, transparent); color: var(--ink); font-family: var(--mono); font-size: 10px; letter-spacing: .04em; }
+.touch-preview-action { margin-top: 10px; border: 0; background: transparent; cursor: pointer; font: inherit; }

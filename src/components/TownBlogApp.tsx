@@ -86,10 +86,16 @@ function TownStage({ sceneRef, hoveredPost, hoverAnchor, touchPost, touchPlaceId
     {sceneProps.active !== false && (touchPost || touchPlaceId) && <div className="town-touch-preview" role="region" aria-label="建筑简介预览">
       <button className="touch-preview-close" aria-label="关闭建筑预览" onClick={onCloseTouchPreview}>{icon('close')}</button>
       {touchPost ? <>
-      <div className="tooltip-meta"><span>{touchPost.category}</span><span>{touchPost.readingTime} min</span></div>
+      {touchPost.cover && <div className="preview-cover"><img src={touchPost.cover} alt={touchPost.coverAlt ?? ''} loading="lazy" decoding="async" /></div>}
+      {touchPost.series && <div className="preview-series">系列 · {touchPost.series}{touchPost.seriesIndex !== undefined ? ` #${touchPost.seriesIndex + 1}` : ''}</div>}
+      <div className="tooltip-meta"><span>{touchPost.category}</span><span>{touchPost.wordCount.toLocaleString()} 字 · {touchPost.readingTime} 分钟</span></div>
       <strong>{touchPost.title}</strong><p>{touchPost.description}</p>
+      {touchPost.tags.length > 0 && <div className="tooltip-tags">{touchPost.tags.slice(0, 3).map((tag) => <span key={tag}>#{tag}</span>)}</div>}
       <a className="touch-preview-read" href={`/posts/${encodeURIComponent(touchPost.id)}/`} onClick={(event) => handleInternalClick(event, () => { sceneProps.onTownExplored?.(); sceneProps.onSelectTarget({ kind: 'post', id: touchPost.id }); })}>阅读文章 {icon('arrow')}</a>
-      </> : <PlaceSummary id={touchPlaceId!} layout={sceneProps.layout} />}
+      </> : <>
+      <PlaceSummary id={touchPlaceId!} layout={sceneProps.layout} />
+      {touchPlaceId === 'chronicle' && <button type="button" className="touch-preview-read touch-preview-action" onClick={() => sceneProps.onSelectTarget({ kind: 'place', id: 'chronicle' })}>查看镇志迎客碑 {icon('arrow')}</button>}
+      </>}
     </div>}
   </div>;
 }
@@ -114,6 +120,7 @@ const icon = (name: string) => {
     toc: 'M5 6.5h.01M5 12h.01M5 17.5h.01M10 6.5h10M10 12h10M10 17.5h10',
     external: 'M14 5h5v5M19 5l-8 8M17 13v5H5V6h5',
     chevron: 'm9 6 6 6-6 6',
+    sidebar: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13ZM9.5 4v16',
     bubble: 'M5 17.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9.5L5 19.5v-2Z',
     route: 'M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM19 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 16c4 0 2-10 10-10',
   };
@@ -251,7 +258,20 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
   const [searchRetry, setSearchRetry] = useState(0);
   const searchIndexRequested = useRef(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('town:sidebar-collapsed') === 'true') setSidebarCollapsed(true);
+    } catch { /* ignore storage errors */ }
+  }, []);
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      try { window.localStorage.setItem('town:sidebar-collapsed', String(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
   const [touchTarget, setTouchTarget] = useState<TownTarget>();
   const touchPostId = touchTarget?.kind === 'post' ? touchTarget.id : undefined;
   const touchPlaceId = touchTarget?.kind === 'place' ? touchTarget.id : undefined;
@@ -680,9 +700,9 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
   };
 
   return (
-    <div className={`app-shell ${colorMode === 'night' ? 'mode-night' : ''} ${sidebarModal ? 'has-mobile-sidebar' : ''}`}>
+    <div className={`app-shell ${colorMode === 'night' ? 'mode-night' : ''} ${sidebarModal ? 'has-mobile-sidebar' : ''} ${!isMobile && sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
       {sidebarModal && <button className="mobile-sidebar-backdrop" type="button" tabIndex={-1} aria-label="关闭侧边栏" onClick={() => setMobileSidebarOpen(false)} />}
-      <aside id="site-sidebar" ref={sidebarRef} role={sidebarModal ? 'dialog' : undefined} aria-modal={sidebarModal ? true : undefined} inert={isMobile && !mobileSidebarOpen} className={`sidebar ${mobileSidebarOpen ? 'is-mobile-open' : ''}`} aria-label={`${siteConfig.title} 侧边栏`}>
+      <aside id="site-sidebar" ref={sidebarRef} role={sidebarModal ? 'dialog' : undefined} aria-modal={sidebarModal ? true : undefined} inert={(isMobile && !mobileSidebarOpen) || (!isMobile && sidebarCollapsed)} className={`sidebar ${mobileSidebarOpen ? 'is-mobile-open' : ''}`} aria-label={`${siteConfig.title} 侧边栏`}>
         <div className="sidebar-scroll">
           <div className="sidebar-fixed-head">
             <div className="brand-block"><div className="brand-mark brand-image"><SidebarImage src={siteConfig.logo} alt="" mobileOpen={mobileSidebarOpen} /></div><div><div className="brand-name">{siteConfig.title}</div><div className="brand-subtitle">{siteConfig.tagline}</div></div><button className="mobile-sidebar-close" type="button" aria-label="关闭侧边栏" onClick={() => setMobileSidebarOpen(false)}>{icon('close')}</button></div>
@@ -722,6 +742,7 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
       <main className="main-surface" inert={sidebarModal}>
         <header className={`topnav ${searchOpen ? 'is-search-open' : ''}`}>
           <button ref={menuButtonRef} className="mobile-sidebar-toggle" type="button" aria-label={mobileSidebarOpen ? '关闭侧边栏' : '打开侧边栏'} aria-expanded={mobileSidebarOpen} aria-controls="site-sidebar" onClick={openMobileSidebar}>{icon(mobileSidebarOpen ? 'close' : 'menu')}</button>
+          <button className={`desktop-sidebar-toggle ${sidebarCollapsed ? 'is-collapsed' : ''}`} type="button" aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'} aria-expanded={!sidebarCollapsed} aria-controls="site-sidebar" title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'} onClick={toggleSidebarCollapsed}>{icon('sidebar')}</button>
           <a className="top-wordmark" href="https://github.com/BURIBURI-ZAEMON1/Blog-Town" target="_blank" rel="noreferrer noopener" aria-label="Blog Town GitHub 仓库"><span>Blog</span> <strong>Town</strong>{icon('external')}</a>
           <nav className="desktop-top-links" aria-label="主导航"><a className={`topnav-link ${surface === 'town' ? 'is-active' : ''}`} href="/" onClick={(event) => handleInternalClick(event, () => navigate('town'))}><span>小镇</span></a><a className={`topnav-link ${surface === 'archive' ? 'is-active' : ''}`} href="/posts/" onClick={(event) => handleInternalClick(event, () => { setQuery(''); setActiveCategory(undefined); setActiveTag(undefined); navigate('archive'); })}><span>档案</span></a><a className={`topnav-link ${surface === 'about' ? 'is-active' : ''}`} href="/about/" onClick={(event) => handleInternalClick(event, () => selectPlace('about'))}><span>关于</span></a></nav>
           <div className="topnav-center" id="topnav-search"><div className="top-search"><span>{icon('search')}</span><input ref={inputRef} value={query} onChange={(event) => { setQuery(event.target.value); setHoveredTarget(undefined); setHoverAnchor(undefined); setTouchTarget(undefined); setSearchOpen(true); setSearchResultIndex(0); }} onFocus={() => setSearchOpen(true)} onCompositionStart={() => { searchIme.current.composing = true; }} onCompositionEnd={() => { searchIme.current.composing = false; searchIme.current.endedAt = performance.now(); }} onKeyDown={onSearchKeyDown} placeholder="寻找一篇笔记…" aria-label="搜索文章" /><kbd>⌘ K</kbd>{searchOpen && query && <SearchDropdown results={searchResults} activeIndex={searchResultIndex} onHover={onSidebarPostHover} onPrefetch={prefetchArticle} onOpen={openArticle} onArchive={() => { setSearchOpen(false); navigate('archive'); }} status={searchIndexStatus} onRetry={() => { searchIndexRequested.current = false; setSearchIndexStatus('idle'); setSearchRetry((value) => value + 1); }} />}</div></div>
@@ -801,7 +822,26 @@ function PlaceSummary({ id, layout }: { id: string; layout?: TownLayout }) {
   return friend ? <><div className="place-tooltip-heading"><img src={friend.avatar} alt="" /><strong>{friend.nickname}</strong></div>{friend.description && <p>{friend.description}</p>}</> : <><strong>{feature!.title}</strong><p>{feature!.summary}</p></>;
 }
 
-function TownTooltip({ post, anchor }: { post?: TownPostSummary; anchor?: SceneAnchor }) { if (!post || !anchor) return null; const position = anchor; return <div className="town-tooltip" style={{ left: position.x, top: position.y }}><div className="tooltip-meta"><span>{post.category}</span><span>{post.readingTime} min</span></div><strong>{post.title}</strong><p>{post.description}</p><div className="tooltip-tags">{post.tags.slice(0, 3).map((tag) => <span key={tag}>#{tag}</span>)}</div></div>; }
+function TownTooltip({ post, anchor }: { post?: TownPostSummary; anchor?: SceneAnchor }) {
+  if (!post || !anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
+  const width = 276;
+  const estimatedHeight = post.cover ? 276 : 168;
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+  const flipLeft = anchor.x + width + 28 > vw;
+  const left = flipLeft
+    ? Math.max(12, anchor.x - width - 16)
+    : Math.min(vw - width - 12, Math.max(12, anchor.x + 16));
+  const top = Math.max(76, Math.min(anchor.y - 16, vh - estimatedHeight - 16));
+  return <div className={`town-tooltip town-preview-card ${flipLeft ? 'is-flipped' : ''}`} style={{ left, top }}>
+    {post.cover && <div className="preview-cover"><img src={post.cover} alt={post.coverAlt ?? ''} loading="lazy" decoding="async" /></div>}
+    {post.series && <div className="preview-series">系列 · {post.series}{post.seriesIndex !== undefined ? ` #${post.seriesIndex + 1}` : ''}</div>}
+    <div className="tooltip-meta"><span>{post.category}</span><span>{post.wordCount.toLocaleString()} 字 · {post.readingTime} 分钟</span></div>
+    <strong>{post.title}</strong>
+    <p>{post.description}</p>
+    {post.tags.length > 0 && <div className="tooltip-tags">{post.tags.slice(0, 3).map((tag) => <span key={tag}>#{tag}</span>)}</div>}
+  </div>;
+}
 
 function RecentPosts({ posts, hasFilter, onOpen, onPrefetch, onClear }: { posts: TownPostSummary[]; hasFilter: boolean; onOpen: (id: string) => void; onPrefetch: (id: string) => void; onClear: () => void }) { return <section className="recent-posts"><header><div><span className="section-eyebrow">RECENT NOTES</span><h2>{hasFilter ? '当前筛选下的最近笔记' : '最近写下的几件事'}</h2></div><span className="recent-count">{String(posts.length).padStart(2, '0')} / notes</span></header>{posts.length ? <div className="recent-grid">{posts.map((post) => <a key={post.id} className="recent-card" href={`/posts/${encodeURIComponent(post.id)}/`} onPointerEnter={() => onPrefetch(post.id)} onFocus={() => onPrefetch(post.id)} onClick={(event) => handleInternalClick(event, () => onOpen(post.id))}><span className="card-top"><span>{post.category}</span><span>{formatDate(post.date)}</span></span><strong>{post.title}</strong><p>{post.description}</p><span className="card-bottom">#{post.tags[0]} <i /> 阅读 {post.readingTime} 分钟 {icon('arrow')}</span></a>)}</div> : <EmptyView title="这条路暂时没有笔记" copy="换一个筛选条件，或者回到地图看看别的房子。" action="清除筛选" onAction={onClear} />}</section>; }
 
