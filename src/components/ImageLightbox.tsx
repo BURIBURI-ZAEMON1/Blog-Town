@@ -12,18 +12,37 @@ type Props = {
 };
 
 export default function ImageLightbox({ image, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
-    const node = dialog.current;
-    if (!node || !image) return;
-    node.showModal();
-    return () => node.close();
-  }, [image]);
+    if (!image) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus({ preventScroll: true });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        const close = closeButtonRef.current;
+        const open = close?.parentElement?.querySelector('a');
+        event.preventDefault();
+        (document.activeElement === close ? open : close)?.focus();
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [image, onClose]);
 
   if (!image || typeof document === 'undefined') return null;
 
   return createPortal(
-    <dialog ref={dialog} onCancel={onClose}
+    <div
       className="image-lightbox-backdrop"
       role="dialog"
       aria-modal="true"
@@ -44,7 +63,7 @@ export default function ImageLightbox({ image, onClose }: Props) {
             </svg>
           </a>
           <button
-            autoFocus
+            ref={closeButtonRef}
             type="button"
             className="image-lightbox-close"
             aria-label="关闭图片预览"
@@ -60,7 +79,7 @@ export default function ImageLightbox({ image, onClose }: Props) {
           {image.alt && <figcaption className="image-lightbox-caption">{image.alt}</figcaption>}
         </figure>
       </div>
-    </dialog>,
+    </div>,
     document.body,
   );
 }

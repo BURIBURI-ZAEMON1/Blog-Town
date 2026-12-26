@@ -491,7 +491,7 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
     zoom=clamped;clampCameraTarget();requestDraw();
   };
   let flightTarget:TownTarget|undefined;
-  let cameraGlide: { from: TownCameraPose; to: TownCameraPose; started: number; duration: number; onComplete?:()=>void } | undefined;
+  let cameraGlide: { from: TownCameraPose; to: TownCameraPose; started: number; duration: number } | undefined;
   const easeQuint=(t:number)=>t*t*t*(10+t*(-15+6*t));
   const cancelGlide=()=>{cameraGlide=undefined;};
   let focusFlight: { from: TownCameraPose; to: Vector3; started:number; minZoom:number; onComplete:()=>void; onCancel?:()=>void } | undefined;
@@ -646,9 +646,9 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
   const viewTransform=Matrix.Zero();
   let edgeZoom=zoom,edgeInitialized=false,edgeWasReduced=state.reducedMotion;
   let restoreEdge: ((transform: Matrix) => boolean) | undefined;
-  function captureReturnView(pose:TownCameraPose,animate=false){
+  function captureReturnView(pose:TownCameraPose){
     const projection=edgeState&&viewTransform.clone(), restoreFootprint=edgeState?.field.saveFootprint();
-    const restore=()=>{
+    return ()=>{
       applyZoom(pose.zoom);
       camera.target.set(pose.x,pose.y,pose.z);
       clampCameraTarget();
@@ -658,11 +658,6 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
         if(!transform.m.every((value,i)=>Math.abs(value-projection.m[i])<1e-6))return false;
         restoreFootprint();return true;
       };
-      requestDraw();
-    };
-    return ()=>{
-      if(!animate||state.reducedMotion||paused||!visible||!inView){restore();return;}
-      cameraGlide={from:getCameraPose(),to:pose,started:performance.now(),duration:560,onComplete:restore};
       requestDraw();
     };
   }
@@ -717,7 +712,7 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
         cameraGlide.from.z+(cameraGlide.to.z-cameraGlide.from.z)*k,
       );
       clampCameraTarget();
-      if(t>=1){const done=cameraGlide.onComplete;cameraGlide=undefined;done?.();}
+      if(t>=1)cameraGlide=undefined;
     }
     scene.updateTransformMatrix();
     const transform=scene.getTransformMatrix();

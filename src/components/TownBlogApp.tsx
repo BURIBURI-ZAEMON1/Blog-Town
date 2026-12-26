@@ -527,7 +527,6 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
         setSearchOpen(true);
         window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
       }
-      if (event.target instanceof Element && event.target.closest('dialog')) return;
       if (event.key === 'Escape') {
         pendingArticle.current = undefined;
         pendingPlace.current = undefined;
@@ -594,7 +593,7 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
     const fromTown = surface === 'town' && window.location.pathname === '/';
     if (fromTown && !chronicleRestoreView.current) {
       const camera = getTownCamera();
-      if (camera) chronicleRestoreView.current = townSceneRef.current?.captureReturnView(camera, true);
+      if (camera) chronicleRestoreView.current = townSceneRef.current?.captureReturnView(camera);
     }
     const reveal = () => {
       if (visitToken !== chronicleVisitTokenRef.current) return;

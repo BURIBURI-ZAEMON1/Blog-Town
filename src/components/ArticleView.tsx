@@ -192,7 +192,7 @@ export default function ArticleView({
           shareLinkTimerRef.current = undefined;
         }, 2000);
       })
-      .catch(() => window.alert('复制失败，请手动复制链接。'));
+      .catch(() => {});
   };
 
   const stepReadingSize = (delta: -1 | 1) => {
@@ -219,7 +219,7 @@ export default function ArticleView({
           headingCopyTimerRef.current = undefined;
         }, 1600);
       })
-      .catch(() => window.alert('复制失败，请手动复制链接。'));
+      .catch(() => {});
   };
 
   const toggleWideReading = () => {
