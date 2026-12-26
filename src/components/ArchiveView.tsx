@@ -64,6 +64,11 @@ export default function ArchiveView({
 
   return (
     <section className="archive-page">
+      <header className="archive-heading archive-shell-heading">
+        <span className="section-eyebrow">THE ARCHIVE · {String(totalCount).padStart(2, '0')} NOTES</span>
+        <h1>文章档案</h1>
+        <p>按时间整理的全部笔记，点击分类或标签即可筛选。</p>
+      </header>
       <div className="archive-toolbar" role="region" aria-label="文章筛选与排序">
         <div className="archive-toolbar-left">
           <span className="archive-result-count" aria-live="polite">

@@ -107,9 +107,7 @@ function TownStage({ sceneRef, sortedPosts, tours, activeTourId, hoveredPostId, 
     {sceneProps.active !== false && (touchPost || touchPlaceId) && <div className="town-touch-preview" role="region" aria-label="建筑简介预览">
       <button className="touch-preview-close" aria-label="关闭建筑预览" onClick={onCloseTouchPreview}>{icon('close')}</button>
       {touchPost ? <>
-      {touchPost.cover && <div className="preview-cover"><img src={touchPost.cover} alt={touchPost.coverAlt ?? ''} loading="lazy" decoding="async" /></div>}
-      {touchPost.series && <div className="preview-series">系列 · {touchPost.series}{touchPost.seriesIndex !== undefined ? ` #${touchPost.seriesIndex + 1}` : ''}</div>}
-      <div className="tooltip-meta"><span>{touchPost.category}</span><span>{touchPost.wordCount.toLocaleString()} 字 · {touchPost.readingTime} 分钟</span></div>
+      <div className="tooltip-meta"><span>{touchPost.category}</span><span>{touchPost.readingTime} 分钟</span></div>
       <strong>{touchPost.title}</strong><p>{touchPost.description}</p>
       {touchPost.tags.length > 0 && <div className="tooltip-tags">{touchPost.tags.slice(0, 3).map((tag) => <span key={tag}>#{tag}</span>)}</div>}
       <a className="touch-preview-read" href={`/posts/${encodeURIComponent(touchPost.id)}/`} onClick={(event) => handleInternalClick(event, () => { sceneProps.onTownExplored?.(); sceneProps.onSelectTarget({ kind: 'post', id: touchPost.id }); })}>阅读文章 {icon('arrow')}</a>
@@ -862,7 +860,6 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
           </label></div>
         </header>
 
-        {surface === 'archive' && <ArchiveHeading postCount={posts.length} />}
         <div className="main-scroll" ref={mainSurfaceRef}>
         {(surface === 'town' || (!isMobile && hasEnteredTown)) && <section className="town-home" hidden={surface !== 'town'} aria-hidden={surface !== 'town' ? true : undefined}>
           <h1 className="visually-hidden">{siteConfig.title} — {siteConfig.tagline}</h1>
@@ -927,19 +924,16 @@ function PlaceSummary({ id, layout }: { id: string; layout?: TownLayout }) {
 
 function TownTooltip({ post, anchor }: { post?: TownPostSummary; anchor?: SceneAnchor }) {
   if (!post || !anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
-  const width = 276;
-  const estimatedHeight = post.cover ? 276 : 168;
+  const width = 264;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
   const flipLeft = anchor.x + width + 28 > vw;
   const left = flipLeft
     ? Math.max(12, anchor.x - width - 16)
     : Math.min(vw - width - 12, Math.max(12, anchor.x + 16));
-  const top = Math.max(76, Math.min(anchor.y - 16, vh - estimatedHeight - 16));
-  return <div className={`town-tooltip town-preview-card ${flipLeft ? 'is-flipped' : ''}`} style={{ left, top }}>
-    {post.cover && <div className="preview-cover"><img src={post.cover} alt={post.coverAlt ?? ''} loading="lazy" decoding="async" /></div>}
-    {post.series && <div className="preview-series">系列 · {post.series}{post.seriesIndex !== undefined ? ` #${post.seriesIndex + 1}` : ''}</div>}
-    <div className="tooltip-meta"><span>{post.category}</span><span>{post.wordCount.toLocaleString()} 字 · {post.readingTime} 分钟</span></div>
+  const top = Math.max(290, Math.min(anchor.y, vh - 12));
+  return <div className="town-tooltip town-post-preview" style={{ left, top }}>
+    <div className="tooltip-meta"><span>{post.category}</span><span>{post.readingTime} 分钟</span></div>
     <strong>{post.title}</strong>
     <p>{post.description}</p>
     {post.tags.length > 0 && <div className="tooltip-tags">{post.tags.slice(0, 3).map((tag) => <span key={tag}>#{tag}</span>)}</div>}
@@ -947,10 +941,6 @@ function TownTooltip({ post, anchor }: { post?: TownPostSummary; anchor?: SceneA
 }
 
 function RecentPosts({ posts, hasFilter, onOpen, onPrefetch, onClear }: { posts: TownPostSummary[]; hasFilter: boolean; onOpen: (id: string) => void; onPrefetch: (id: string) => void; onClear: () => void }) { return <section className="recent-posts"><header><div><span className="section-eyebrow">RECENT NOTES</span><h2>{hasFilter ? '当前筛选下的最近笔记' : '最近更新文章'}</h2></div><span className="recent-count">{String(posts.length).padStart(2, '0')} / notes</span></header>{posts.length ? <div className="recent-grid">{posts.map((post) => <a key={post.id} className="recent-card" href={`/posts/${encodeURIComponent(post.id)}/`} onPointerEnter={() => onPrefetch(post.id)} onFocus={() => onPrefetch(post.id)} onClick={(event) => handleInternalClick(event, () => onOpen(post.id))}><span className="card-top"><span>{post.category}</span><span>{formatDate(post.date)}</span></span><strong>{post.title}</strong><p>{post.description}</p><span className="card-bottom">{post.tags[0] ? <><span>#{post.tags[0]}</span><i /></> : null}<span>{post.wordCount.toLocaleString()} 字</span><i /><span>约 {post.readingTime} 分钟</span>{icon('arrow')}</span></a>)}</div> : <EmptyView title="这条路暂时没有笔记" copy="换一个筛选条件，或者回到地图看看别的房子。" action="清除筛选" onAction={onClear} />}</section>; }
-
-function ArchiveHeading({ postCount }: { postCount: number }) {
-  return <header className="archive-heading archive-shell-heading"><div><span className="section-eyebrow">THE ARCHIVE · {String(postCount).padStart(2, '0')} NOTES</span><h1>文章档案</h1></div></header>;
-}
 
 function EmptyView({ title, copy, action, onAction }: { title: string; copy: string; action: string; onAction: () => void }) { return <div className="empty-view"><h2>{title}</h2><p>{copy}</p><button onClick={onAction}>{action} {icon('arrow')}</button></div>; }
 

@@ -783,10 +783,10 @@ export default function ArticleView({
 
         <aside className="article-aside">
           {townMap && (
-            <>
+            <div className="article-map-panel">
               <span className="aside-eyebrow">ON THE MAP</span>
               <MiniTownMap post={post} map={townMap} />
-            </>
+            </div>
           )}
           {headings.length > 0 && (
             <ArticleContents headings={headings} activeHeadingId={activeHeadingId} readingProgress={readingProgress} />
@@ -941,7 +941,7 @@ function MiniTownMap({ post, map }: { post: TownPostSummary; map: TownMapModel }
   return (
     <div className="article-location" aria-label={`文章建筑在小镇中的位置：${post.title}`}>
       <div className="article-location-header">
-        <span>ARTICLE LOCATION</span>
+        <span>小镇方位</span>
         <span>{post.series ? `FLOOR ${String((post.seriesIndex ?? 0) + 1).padStart(2, '0')}` : 'PLOT 01'}</span>
       </div>
       <div className="article-location-map">
