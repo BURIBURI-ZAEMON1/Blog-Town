@@ -844,12 +844,12 @@ export default function TownBlogApp({ posts, layout, initialSurface = 'town', in
           <div className="sidebar-powered">Powered by <a className="sidebar-powered-link" href="https://github.com/BURIBURI-ZAEMON1/Blog-Town" target="_blank" rel="noreferrer noopener">Blog-Town</a></div>
         </div>
       </aside>
+      <button className={`desktop-sidebar-toggle ${sidebarCollapsed ? 'is-collapsed' : ''}`} type="button" aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'} aria-expanded={!sidebarCollapsed} aria-controls="site-sidebar" title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'} onClick={toggleSidebarCollapsed}>{icon('chevron')}</button>
 
       <main className="main-surface" inert={sidebarModal}>
         <header className={`topnav ${searchOpen ? 'is-search-open' : ''}`}>
           <div className="town-nav-start">
             <button ref={menuButtonRef} className="mobile-sidebar-toggle" type="button" aria-label={mobileSidebarOpen ? '关闭侧边栏' : '打开侧边栏'} aria-expanded={mobileSidebarOpen} aria-controls="site-sidebar" onClick={openMobileSidebar}>{icon(mobileSidebarOpen ? 'close' : 'menu')}</button>
-            <button className={`desktop-sidebar-toggle ${sidebarCollapsed ? 'is-collapsed' : ''}`} type="button" aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'} aria-expanded={!sidebarCollapsed} aria-controls="site-sidebar" title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'} onClick={toggleSidebarCollapsed}>{icon('sidebar')}</button>
           </div>
           <a className="top-wordmark" href="https://github.com/BURIBURI-ZAEMON1/Blog-Town" target="_blank" rel="noreferrer noopener" aria-label="Blog Town GitHub 仓库"><span>Blog</span> <strong>Town</strong>{icon('external')}</a>
           <nav className="desktop-top-links" aria-label="主导航"><a className={`topnav-link ${surface === 'town' ? 'is-active' : ''}`} href="/" onClick={(event) => handleInternalClick(event, () => navigate('town'))}><span>小镇</span></a><a className={`topnav-link ${surface === 'archive' ? 'is-active' : ''}`} href="/posts/" onClick={(event) => handleInternalClick(event, () => { setQuery(''); setActiveCategory(undefined); setActiveTag(undefined); navigate('archive'); })}><span>档案</span></a><a className={`topnav-link ${surface === 'about' ? 'is-active' : ''}`} href="/about/" onClick={(event) => handleInternalClick(event, () => selectPlace('about'))}><span>关于</span></a></nav>

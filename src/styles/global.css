@@ -1197,6 +1197,17 @@ body { font-family: var(--sans); }
 .article-contents-viewport button::after { display: none; }
 
 /* Article contents refinement: let the title rail merge into the page surface. */
+@media (min-width: 721px) {
+  .article-aside { display: flex; flex-direction: column; max-height: calc(100dvh - 176px); }
+  .article-aside .article-location { aspect-ratio: auto; flex-shrink: 0; }
+  .article-aside .article-location-map { max-height: 25dvh; }
+  .article-contents-block { display: flex; flex-direction: column; min-height: 0; }
+  .reading-progress { flex-shrink: 0; }
+}
+@media (min-width: 721px) and (max-height: 560px) {
+  .article-aside:has(.article-contents-block) :is(.aside-eyebrow, .article-location) { display: none; }
+  .article-aside .article-contents-block { margin-top: 0; }
+}
 .article-contents-block {
   margin-top: 24px;
 }
@@ -1655,7 +1666,7 @@ a.touch-preview-read,
 .town-chatter-bubble.is-kind-escape { border-color: #c96a5b; }
 .town-chatter-bubble.is-kind-alert-badge { width: 24px; height: 24px; padding: 0; justify-content: center; border-color: #c96a5b; background: #c96a5b; color: #fff; font-family: var(--mono); font-size: 13px; font-weight: 700; }
 .town-chatter-bubble.is-kind-alert-badge::after { display: none; }
-.town-chatter-text { overflow: hidden; text-overflow: ellipsis; max-width: 186px; }
+.town-chatter-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; overflow: hidden; max-width: 186px; }
 .town-chatter-arrow { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; color: var(--sage); }
 
 .town-chronicle-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(24, 24, 20, .38); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
@@ -1696,9 +1707,16 @@ a.touch-preview-read,
 /* Collapsible Desktop Sidebar & Enhanced Building Preview Cards */
 .desktop-sidebar-toggle { display: none; }
 @media (min-width: 721px) {
-  .topnav { grid-template-columns: auto auto auto minmax(0, 1fr) auto; }
-  .desktop-sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; transition: color .18s ease, border-color .18s ease, background-color .18s ease; }
-  .desktop-sidebar-toggle:hover, .desktop-sidebar-toggle.is-collapsed { color: var(--ink); border-color: var(--line-strong); background: color-mix(in srgb, var(--paper-2) 65%, transparent); }
+  .town-nav-start { display: none; }
+  .desktop-sidebar-toggle {
+    position: fixed; z-index: 31; top: 50%; left: calc(var(--sidebar-width) - 24px);
+    transform: translateY(-50%); display: grid; place-items: center;
+    width: 24px; height: 48px; padding: 0; border: 0; border-radius: 12px 0 0 12px;
+    background: #eceef0; color: #626873; cursor: pointer; transition: left .24s ease;
+  }
+  .desktop-sidebar-toggle:hover { background: #dfe2e6; }
+  .desktop-sidebar-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+  .desktop-sidebar-toggle.is-collapsed { left: 0; border-radius: 0 12px 12px 0; }
   .sidebar { transition: transform .24s ease; }
   .main-surface { transition: margin-left .24s ease, width .24s ease; }
   .app-shell.is-sidebar-collapsed .sidebar { transform: translateX(-100%); pointer-events: none; }
@@ -1736,7 +1754,10 @@ a.touch-preview-read,
 .archive-page .section-eyebrow {
   font: 700 12px/1.5 var(--mono); color: var(--sage); letter-spacing: .08em;
 }
-.archive-page .archive-toolbar { padding: 14px 16px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.archive-page .archive-toolbar { padding: 14px 0; margin-bottom: 20px; border: 0; }
+.archive-card { position: relative; }
+.archive-card-title a::after { content: ''; position: absolute; inset: 0; }
+.archive-card button, .archive-card-cover { position: relative; z-index: 1; }
 .archive-page .archive-result-count { font: 600 13px var(--sans); color: var(--ink); }
 .archive-page .archive-card {
   border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: var(--panel-shadow);
