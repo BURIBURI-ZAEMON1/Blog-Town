@@ -1639,8 +1639,7 @@ a.touch-preview-read,
 /* 3D Town controls, citizen chatter and chronicle
  * Styled strictly with existing theme tokens (--paper, --ink, --gold, --sage). */
 .town-nav-start { display: flex; align-items: center; gap: 8px; }
-.town-quality { border: 1px solid #94a3b855; border-radius: 999px; padding: 6px 11px; background: var(--paper-2); color: var(--muted); font: 600 12px/1.4 var(--sans); white-space: nowrap; cursor: pointer; }
-.town-quality:is(:hover,[aria-pressed=true]) { color: var(--sage); border-color: currentColor; }
+.town-quality:is(:hover,[aria-pressed=true]) { color: var(--sage); }
 .place-tooltip-heading { display: flex; align-items: center; gap: 9px; }
 .place-tooltip-heading img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 .place-tooltip-heading strong { margin: 0; overflow-wrap: anywhere; }
