@@ -9,6 +9,7 @@ export type TownChronicleCardProps = {
   readPostIds: readonly string[];
   totals?: ViewSnapshot['totals'];
   onOpenPost: (postId: string) => void;
+  onPrefetch?: (postId: string) => void;
   onClose: () => void;
 };
 
@@ -23,6 +24,7 @@ export default function TownChronicleCard({
   readPostIds,
   totals,
   onOpenPost,
+  onPrefetch,
   onClose,
 }: TownChronicleCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -185,6 +187,8 @@ export default function TownChronicleCard({
                   key={post.id}
                   href={`/posts/${encodeURIComponent(post.id)}/`}
                   className="town-chronicle-hot-row"
+                  onPointerEnter={() => onPrefetch?.(post.id)}
+                  onFocus={() => onPrefetch?.(post.id)}
                   onClick={(event) => handleInternalClick(event, () => onOpenPost(post.id))}
                 >
                   <span className="town-chronicle-rank">0{index + 1}</span>

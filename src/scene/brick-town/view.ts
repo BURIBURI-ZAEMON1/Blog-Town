@@ -10,9 +10,9 @@ export const ARTICLE_FOCUS_MS = 760;
 export const ARTICLE_FOCUS_ZOOM = 2.35;
 const easeFocus = (t: number) => t * t * t * (10 + t * (-15 + 6 * t));
 
-export function getArticleFocusPose(from: TownCameraPose, to: Omit<TownCameraPose, 'zoom'>, elapsedMs: number): TownCameraPose {
+export function getArticleFocusPose(from: TownCameraPose, to: Omit<TownCameraPose, 'zoom'>, elapsedMs: number, minZoom = ARTICLE_FOCUS_ZOOM): TownCameraPose {
   const t = Math.max(0, Math.min(1, elapsedMs / ARTICLE_FOCUS_MS));
-  const endZoom = Math.max(from.zoom, ARTICLE_FOCUS_ZOOM);
+  const endZoom = Math.max(from.zoom, minZoom);
   if (t === 0) return { ...from };
   if (t === 1) return { x: to.x, y: to.y, z: to.z, zoom: endZoom };
   const progress = easeFocus(t);
