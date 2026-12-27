@@ -140,6 +140,8 @@ const icon = (name: string) => {
     flower: 'M12 8c-4-7-9-1-4 2-7 2-3 9 2 5 0 7 8 6 6 0 7 2 8-6 2-6 4-6-3-9-6-1ZM12 15v6M8 20h4M10.5 11.5h3',
     leaf: 'M20 4C10 3 4 8 5 15c.5 4 5 5 8 3 5-3 6-9 7-14ZM4 21l10-11M9 16l-1-5M12 13h5',
     snow: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 4.5l3 3 3-3M9 19.5l3-3 3 3M4.5 11l4-1-1-4M16.5 18l-1-4 4-1M4.5 13l4 1-1 4M16.5 6l-1 4 4 1',
+    link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
+    download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
     arrow: 'M5 12h13M13 7l5 5-5 5',
     back: 'M19 12H6M11 6l-6 6 6 6',
     close: 'M6 6l12 12M18 6 6 18',
@@ -1152,7 +1154,49 @@ function ArticleView({ readerCount, post, sections, layout, seriesPosts, scrollR
     const ownCollapsed = section.heading ? Boolean(collapsed[section.heading.id]) : false;
     const Heading = section.heading ? ARTICLE_HEADING_TAGS[Math.min(section.heading.level, 6)] : undefined;
     return <section className={`article-section ${ancestorHidden ? 'is-hidden' : ''}`} key={section.heading?.id ?? `preamble-${index}`}>{section.heading && Heading && <div className={`article-heading-row level-${section.heading.level}`}><Heading id={section.heading.id} {...(section.heading.html ? { dangerouslySetInnerHTML: { __html: section.heading.html } } : { children: section.heading.text })} /><span className="heading-level-marker" aria-hidden="true">{'#'.repeat(section.heading.level)}</span><button className="heading-toggle" aria-label={ownCollapsed ? `展开 ${section.heading.text}` : `收起 ${section.heading.text}`} aria-expanded={!ownCollapsed} onClick={() => setCollapsed((state) => ({ ...state, [section.heading!.id]: !state[section.heading!.id] }))} /></div>}{!ancestorHidden && !ownCollapsed && section.html && <ArticleSectionContent html={section.html} />}</section>;
-  })}</div>{(previousSeriesPost || nextSeriesPost) && <div className="related-posts series-neighbors"><span>继续阅读 · {post.series}</span><div className="series-neighbor-grid">{previousSeriesPost ? <a href={`/posts/${encodeURIComponent(previousSeriesPost.id)}/`} onPointerEnter={() => onPrefetch(previousSeriesPost.id)} onFocus={() => onPrefetch(previousSeriesPost.id)} onClick={(event) => handleInternalClick(event, () => onOpen(previousSeriesPost.id))}><small>上一篇</small><strong>{previousSeriesPost.title}</strong></a> : <span />}{nextSeriesPost ? <a href={`/posts/${encodeURIComponent(nextSeriesPost.id)}/`} onPointerEnter={() => onPrefetch(nextSeriesPost.id)} onFocus={() => onPrefetch(nextSeriesPost.id)} onClick={(event) => handleInternalClick(event, () => onOpen(nextSeriesPost.id))}><small>下一篇</small><strong>{nextSeriesPost.title}</strong></a> : <span />}</div></div>}{commentConfig.enabled && <Suspense fallback={<section id="article-comments" className="article-comments" aria-label="正在加载评论" />}><ArticleComments key={post.id} postId={post.id} title={post.title} colorMode={colorMode} scrollRoot={scrollRoot} /></Suspense>}</article><aside className="article-aside">{townMap && <><span className="aside-eyebrow">ON THE MAP</span><MiniTownMap post={post} map={townMap} /></>}{headings.length > 0 && <ArticleContents headings={headings} activeHeadingId={activeHeadingId} readingProgress={readingProgress} />}</aside></div></section>;
+  })}</div>
+    <ArticleShare key={`share-${post.id}`} postId={post.id} />
+    {(previousSeriesPost || nextSeriesPost) && (
+      <nav className="series-neighbor-grid" aria-label={`继续阅读 · ${post.series}`}>
+        {[previousSeriesPost, nextSeriesPost].map((item, index) => item && (
+          <a key={item.id} rel={index === 0 ? 'prev' : 'next'} href={`/posts/${encodeURIComponent(item.id)}/`}
+            onPointerEnter={() => onPrefetch(item.id)} onFocus={() => onPrefetch(item.id)}
+            onClick={(event) => handleInternalClick(event, () => onOpen(item.id))}>
+            <small>{index === 0 ? <>{icon('back')}上一篇</> : <>下一篇{icon('arrow')}</>}</small>
+            <strong>{item.title}</strong>
+          </a>
+        ))}
+      </nav>
+    )}
+    {commentConfig.enabled && <Suspense fallback={<section id="article-comments" className="article-comments" aria-label="正在加载评论" />}><ArticleComments key={post.id} postId={post.id} title={post.title} colorMode={colorMode} scrollRoot={scrollRoot} /></Suspense>}</article><aside className="article-aside">{townMap && <><span className="aside-eyebrow">ON THE MAP</span><MiniTownMap post={post} map={townMap} /></>}{headings.length > 0 && <ArticleContents headings={headings} activeHeadingId={activeHeadingId} readingProgress={readingProgress} />}</aside></div></section>;
+}
+
+function ArticleShare({ postId }: { postId: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const id = encodeURIComponent(postId);
+  const url = new URL(`/posts/${id}/`, siteConfig.siteUrl).href;
+  useEffect(() => {
+    if (status !== 'copied') return;
+    const timer = window.setTimeout(() => setStatus('idle'), 2000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus('copied');
+    } catch {
+      setStatus('manual');
+    }
+  }
+
+  return <section className="article-share" aria-label="分享这篇文章">
+    <button type="button" onClick={copyLink}>
+      {icon('link')}<span aria-live="polite">{status === 'copied' ? '已复制链接' : '复制链接'}</span>
+    </button>
+    <a href={`/og/posts/${id}.png`} download={`${postId}-share-card.png`}>{icon('download')}保存分享卡片</a>
+    {status === 'manual' && <label>请手动复制链接<input readOnly value={url} onFocus={event => event.currentTarget.select()} /></label>}
+  </section>;
 }
 
 function SeriesDrawer({ posts, selectedPostId, onOpenArticle }: { posts: TownPostSummary[]; selectedPostId: string; onOpenArticle: (id: string) => void }) {
