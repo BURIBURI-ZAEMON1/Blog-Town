@@ -1562,7 +1562,7 @@ body { font-family: var(--sans); }
 .series-drawer-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .series-drawer-list em { color: var(--sage); font-family: var(--mono); font-size: 11px; font-style: normal; }
 .article-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 36px; }
-.article-share :is(button, a) {
+.article-share button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1576,8 +1576,9 @@ body { font-family: var(--sans); }
   text-decoration: none;
   cursor: pointer;
 }
-.article-share .icon, .article-share :is(button, a):hover { color: var(--sage); }
-.article-share label { width: 100%; color: var(--muted); font-size: 13px; }
+.article-share .icon, .article-share button:hover { color: var(--sage); }
+.article-share button:disabled { cursor: progress; opacity: .7; }
+.article-share [role="alert"], .article-share label { width: 100%; color: var(--muted); font-size: 13px; }
 .article-share input { width: 100%; padding: 10px; border: 0; background: var(--paper-2); color: var(--ink); }
 .series-neighbor-grid { display: flex; gap: 32px; margin-top: 36px; }
 .series-neighbor-grid a { display: grid; align-content: start; gap: 8px; flex: 1; min-width: 0; padding-block: 6px; color: var(--ink); text-decoration: none; }

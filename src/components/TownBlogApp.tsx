@@ -1155,7 +1155,7 @@ function ArticleView({ readerCount, post, sections, layout, seriesPosts, scrollR
     const Heading = section.heading ? ARTICLE_HEADING_TAGS[Math.min(section.heading.level, 6)] : undefined;
     return <section className={`article-section ${ancestorHidden ? 'is-hidden' : ''}`} key={section.heading?.id ?? `preamble-${index}`}>{section.heading && Heading && <div className={`article-heading-row level-${section.heading.level}`}><Heading id={section.heading.id} {...(section.heading.html ? { dangerouslySetInnerHTML: { __html: section.heading.html } } : { children: section.heading.text })} /><span className="heading-level-marker" aria-hidden="true">{'#'.repeat(section.heading.level)}</span><button className="heading-toggle" aria-label={ownCollapsed ? `展开 ${section.heading.text}` : `收起 ${section.heading.text}`} aria-expanded={!ownCollapsed} onClick={() => setCollapsed((state) => ({ ...state, [section.heading!.id]: !state[section.heading!.id] }))} /></div>}{!ancestorHidden && !ownCollapsed && section.html && <ArticleSectionContent html={section.html} />}</section>;
   })}</div>
-    <ArticleShare key={`share-${post.id}`} postId={post.id} />
+    <ArticleShare key={`share-${post.id}`} post={post} sections={sections} />
     {(previousSeriesPost || nextSeriesPost) && (
       <nav className="series-neighbor-grid" aria-label={`继续阅读 · ${post.series}`}>
         {[previousSeriesPost, nextSeriesPost].map((item, index) => item && (
@@ -1171,15 +1171,33 @@ function ArticleView({ readerCount, post, sections, layout, seriesPosts, scrollR
     {commentConfig.enabled && <Suspense fallback={<section id="article-comments" className="article-comments" aria-label="正在加载评论" />}><ArticleComments key={post.id} postId={post.id} title={post.title} colorMode={colorMode} scrollRoot={scrollRoot} /></Suspense>}</article><aside className="article-aside">{townMap && <><span className="aside-eyebrow">ON THE MAP</span><MiniTownMap post={post} map={townMap} /></>}{headings.length > 0 && <ArticleContents headings={headings} activeHeadingId={activeHeadingId} readingProgress={readingProgress} />}</aside></div></section>;
 }
 
-function ArticleShare({ postId }: { postId: string }) {
+function ArticleShare({ post, sections }: { post: TownPostSummary; sections: ArticleSection[] }) {
+  const [imageState, setImageState] = useState<'idle' | 'saving' | 'error'>('idle');
   const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
-  const id = encodeURIComponent(postId);
+  const id = encodeURIComponent(post.id);
   const url = new URL(`/posts/${id}/`, siteConfig.siteUrl).href;
   useEffect(() => {
     if (status !== 'copied') return;
     const timer = window.setTimeout(() => setStatus('idle'), 2000);
     return () => window.clearTimeout(timer);
   }, [status]);
+
+  async function saveImage() {
+    setImageState('saving');
+    try {
+      const { articleImage } = await import('../lib/article-image');
+      const blob = await articleImage(post, sections, url);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${post.id}-article.png`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      setImageState('idle');
+    } catch (error) {
+      console.error('Article image export failed', error);
+      setImageState('error');
+    }
+  }
 
   async function copyLink() {
     try {
@@ -1194,7 +1212,10 @@ function ArticleShare({ postId }: { postId: string }) {
     <button type="button" onClick={copyLink}>
       {icon('link')}<span aria-live="polite">{status === 'copied' ? '已复制链接' : '复制链接'}</span>
     </button>
-    <a href={`/og/posts/${id}.png`} download={`${postId}-share-card.png`}>{icon('download')}保存分享卡片</a>
+    <button type="button" disabled={imageState === 'saving'} onClick={saveImage}>
+      {icon('download')}<span aria-live="polite">{imageState === 'saving' ? '正在生成长图…' : '保存文章长图'}</span>
+    </button>
+    {imageState === 'error' && <span role="alert">长图生成失败，请检查正文图片是否可加载后重试。</span>}
     {status === 'manual' && <label>请手动复制链接<input readOnly value={url} onFocus={event => event.currentTarget.select()} /></label>}
   </section>;
 }

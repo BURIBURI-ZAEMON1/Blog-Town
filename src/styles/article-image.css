@@ -1,0 +1,45 @@
+.article-image {
+  --paper: #fff;
+  --paper-2: #f5f7fa;
+  --paper-3: #fff;
+  --ink: #172033;
+  --muted: #586980;
+  --sage: #2563eb;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --sans: system-ui, sans-serif;
+  --mono: ui-monospace, monospace;
+  background: var(--paper);
+  padding: 52px;
+  color: #334155;
+  font: 18px/1.85 var(--sans);
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.article-image * { box-sizing: border-box; }
+.article-image header, .article-image footer { color: var(--muted); font-size: 15px; }
+.article-image header strong { color: var(--sage); margin-right: 16px; }
+.article-image footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 20px; }
+.article-image :is(h1,h2,h3,h4,h5,h6) { color: var(--ink); line-height: 1.4; margin: 1.5em 0 .6em; }
+.article-image h1 { font-size: 36px; margin: 12px 0 34px; }
+.article-image p { margin: 0 0 1em; }
+.article-image a { color: var(--sage); }
+.article-image blockquote { margin: 24px 0; padding: 16px 20px; background: var(--paper-2); border-radius: 10px; }
+.article-image :is(blockquote, .article-callout) > :last-child { margin-bottom: 0; }
+.article-image img { display: block; max-width: 100%; height: auto; margin: 24px auto; }
+.article-image table { border-collapse: collapse; font-size: 16px; max-width: 100%; }
+.article-image :is(th,td) { padding: 6px 10px; border: 1px solid var(--line); }
+.article-image th { background: var(--paper-2); }
+.article-image code { font: .9em var(--mono); background: var(--paper-2); }
+.article-image pre { background: var(--paper-2); padding: 18px; line-height: 1.6; }
+.article-image pre, .article-image .article-section-content pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: none;
+  min-width: 0;
+  overflow: visible;
+}
+.article-image pre code { font: 15px/1.6 var(--mono); background: transparent; }
+.article-image .article-math :is(mjx-container,svg) { max-width: 100%; height: auto; min-width: 0; }
+.article-image summary { display: block; }
+.article-image .embed-note-toggle, .article-image summary.callout-title::after { display: none; }
