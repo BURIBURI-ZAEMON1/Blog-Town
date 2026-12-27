@@ -1709,7 +1709,7 @@ a.touch-preview-read,
 @media (min-width: 721px) {
   .town-nav-start { display: none; }
   .desktop-sidebar-toggle {
-    position: fixed; z-index: 31; top: 50%; left: calc(var(--sidebar-width) - 24px);
+    position: fixed; z-index: 31; top: 51px; left: calc(var(--sidebar-width) - 24px);
     transform: translateY(-50%); display: grid; place-items: center;
     width: 24px; height: 48px; padding: 0; border: 0; border-radius: 12px 0 0 12px;
     background: #eceef0; color: #626873; cursor: pointer; transition: left .24s ease;
