@@ -476,7 +476,8 @@ export function mountBrickTown(canvas:HTMLCanvasElement,layout:TownLayout,initia
   function anchorTarget(target:TownTarget){
     const building=targetByKey.get(targetKey(target))?.building;if(!building)return;
     const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
-    const point=new Vector3(building.x,building.anchorY(target),building.z);
+    const below=target.kind==='post'||target.id.startsWith('friend:');
+    const point=new Vector3(building.x,below?GROUND_Y:building.anchorY(target),building.z);
     const p=Vector3.Project(point,Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));
     const a={x:rect.left+p.x*rect.width/engine.getRenderWidth(),y:rect.top+p.y*rect.height/engine.getRenderHeight()};
     callbacks().onResolveTargetAnchor(target,a);return a;

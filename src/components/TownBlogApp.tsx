@@ -918,7 +918,7 @@ function SearchDropdown({ results, activeIndex, onHover, onPrefetch, onOpen, onA
 
 function PlaceTooltip({ id, anchor, layout }: { id?: string; anchor?: SceneAnchor; layout?: TownLayout }) {
   if (!id || !anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
-  return <div className="town-tooltip town-post-preview town-place-tooltip" role="status" style={previewPosition(anchor)}><PlaceSummary id={id} layout={layout} /></div>;
+  return <div className="town-tooltip town-post-preview town-place-tooltip" role="status" ref={previewPosition(anchor, id.startsWith('friend:'))}><PlaceSummary id={id} layout={layout} /></div>;
 }
 
 function PlaceSummary({ id, layout }: { id: string; layout?: TownLayout }) {
@@ -928,21 +928,24 @@ function PlaceSummary({ id, layout }: { id: string; layout?: TownLayout }) {
   return friend ? <><div className="place-tooltip-heading"><img src={friend.avatar} alt="" /><strong>{friend.nickname}</strong></div>{friend.description && <p>{friend.description}</p>}</> : <><strong>{feature!.title}</strong><p>{feature!.summary}</p></>;
 }
 
-function previewPosition(anchor: SceneAnchor) {
-  const width = 264;
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
-  const flipLeft = anchor.x + width + 28 > vw;
-  const left = flipLeft
-    ? Math.max(12, anchor.x - width - 16)
-    : Math.min(vw - width - 12, Math.max(12, anchor.x + 16));
-  const top = Math.max(290, Math.min(anchor.y, vh - 12));
-  return { left, top };
+function previewPosition(anchor: SceneAnchor, below: boolean) {
+  return (card: HTMLDivElement | null) => {
+    if (!card) return;
+    const { width, height } = card.getBoundingClientRect();
+    const maxLeft = window.innerWidth - width - 12;
+    const maxTop = window.innerHeight - height - 12;
+    const fitsBelow = below && anchor.y + 24 <= maxTop;
+    const side = anchor.x + 16 <= maxLeft ? anchor.x + 16 : anchor.x - width - 16;
+    const left = fitsBelow ? anchor.x - width / 2 : side;
+    const top = fitsBelow ? anchor.y + 24 : anchor.y - height / 2;
+    card.style.left = Math.max(12, Math.min(left, maxLeft)) + 'px';
+    card.style.top = Math.max(12, Math.min(top, maxTop)) + 'px';
+  };
 }
 
 function TownTooltip({ post, anchor }: { post?: TownPostSummary; anchor?: SceneAnchor }) {
   if (!post || !anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
-  return <div className="town-tooltip town-post-preview" style={previewPosition(anchor)}>
+  return <div className="town-tooltip town-post-preview" ref={previewPosition(anchor, true)}>
     <div className="tooltip-meta"><span>{post.category}</span><span>{post.readingTime} 分钟</span></div>
     <strong>{post.title}</strong>
     <p>{post.description}</p>

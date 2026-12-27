@@ -1728,7 +1728,7 @@ a.touch-preview-read,
   border: 1px solid #cbd5e1; border-radius: 14px; background: color-mix(in srgb, var(--paper) 93%, transparent);
   box-shadow: 0 16px 40px #0f172a24, 0 2px 8px #0f172a0f; backdrop-filter: blur(18px);
 }
-.town-post-preview { width: 264px; padding: 14px 16px; transform: translateY(-100%); }
+.town-post-preview { width: min(264px, 100vw - 24px); padding: 14px 16px; transform: none; }
 .town-post-preview::before { display: none; }
 :is(.town-post-preview,.town-touch-preview) .tooltip-meta, .town-post-preview .tooltip-tags { color: var(--sage); font-size: 12px; font-weight: 600; }
 :is(.town-post-preview,.town-touch-preview) strong { font: 700 15px/1.45 var(--display); color: var(--ink); }
