@@ -34,6 +34,7 @@ type SidebarPanel = 'profile' | 'list' | 'categories' | 'category-posts' | 'tags
 type ColorMode = 'day' | 'night';
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const ARTICLE_HEADING_TAGS: Record<number, ElementType> = { 1: 'h2', 2: 'h3', 3: 'h4', 4: 'h5', 5: 'h6', 6: 'h6' };
+const BVID_RE = /^BV[0-9A-Za-z]{10,}$/;
 type TownMapModel = ReturnType<typeof createTownMapModel>;
 const ArticleComments = lazy(() => import('./ArticleComments'));
 
@@ -1078,6 +1079,31 @@ function ArticleView({ readerCount, post, sections, layout, seriesPosts, scrollR
       });
     };
     const onClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const videoTrigger = target?.closest<HTMLButtonElement>('.article-video-trigger');
+      if (videoTrigger) {
+        const embed = videoTrigger.closest<HTMLElement>('.article-video-embed[data-video-provider="bilibili"][data-bvid]');
+        if (embed && embed.dataset.videoLoaded !== 'true') {
+          const bvid = (embed.dataset.bvid ?? '').trim();
+          if (BVID_RE.test(bvid)) {
+            event.preventDefault();
+            const title = embed.dataset.videoTitle || `哔哩哔哩视频 ${bvid}`;
+            const frame = document.createElement('div');
+            frame.className = 'article-video-frame';
+            const iframe = document.createElement('iframe');
+            iframe.src = `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(bvid)}&high_quality=1&danmaku=0`;
+            iframe.title = title;
+            iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+            iframe.allowFullscreen = true;
+            iframe.loading = 'lazy';
+            iframe.referrerPolicy = 'no-referrer';
+            frame.append(iframe);
+            embed.dataset.videoLoaded = 'true';
+            videoTrigger.replaceWith(frame);
+          }
+        }
+        return;
+      }
       const summary = getSummary(event);
       if (summary) toggleEmbed(summary, event);
     };

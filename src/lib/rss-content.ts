@@ -112,6 +112,13 @@ export function createRssContentRenderer(siteUrl: string) {
         } else replace(node, `<p><a href="${escape(articleUrl)}">${escape(alt)}</a></p>`);
         return;
       }
+      if (hasClass(node, 'article-video-embed') && node.attribs['data-bvid']) {
+        const bvid = node.attribs['data-bvid'];
+        const title = node.attribs['data-video-title'] || `哔哩哔哩视频 ${bvid}`;
+        const href = `https://www.bilibili.com/video/${encodeURIComponent(bvid)}`;
+        replace(node, `<p><a href="${escape(href)}">观看哔哩哔哩视频：${escape(title)}</a></p>`);
+        return;
+      }
       if (['audio', 'video', 'object', 'iframe'].includes(node.name)) {
         const path = node.attribs.src ?? node.attribs.data;
         const url = path && absolute(path, articleUrl);
