@@ -4,7 +4,7 @@ import { Marked, type Token, type Tokens, type TokensList } from 'marked';
 import { parseMarkdownSource, findContentTarget, type AnchoredToken } from './markdown-source';
 import sanitizeHtml from 'sanitize-html';
 import { decodeHTML } from 'entities';
-import { createMarkdownResources, renderFileEmbed, type MarkdownResources } from './markdown-embeds';
+import { createMarkdownResources, renderFileEmbed, renderVideoEmbed, resolveBilibiliMeta, type MarkdownResources } from './markdown-embeds';
 import { createMathRenderer, escapeHtml, renderCode, renderPele, renderSourceError } from './markdown-rich';
 
 export interface ArticleSection {
@@ -105,6 +105,9 @@ export async function renderArticleMarkdown(markdown: string, options: MarkdownO
         token.rendered = `<a class="article-content-ref" href="${escapeHtml(href)}">${escapeHtml(label || text)}</a>`;
       } else if (resource.kind === 'file') {
         token.rendered = `<a class="article-content-ref article-content-ref-file" href="${escapeHtml(resource.url)}">${escapeHtml(label || resource.name)}</a>`;
+      } else if (resource.kind === 'video') {
+        const href = `https://www.bilibili.com/video/${encodeURIComponent(resource.bvid)}`;
+        token.rendered = `<a class="article-content-ref article-content-ref-file" href="${escapeHtml(href)}" target="_blank" rel="noreferrer noopener">${escapeHtml(label || `哔哩哔哩视频 ${resource.bvid}`)}</a>`;
       } else {
         token.rendered = `<span class="article-content-ref-missing" title="${escapeHtml(resource.message)}">[[${escapeHtml(token.source as string)}]]</span>`;
       }
@@ -116,6 +119,22 @@ export async function renderArticleMarkdown(markdown: string, options: MarkdownO
       const inline = token.type === 'embedInline';
       if (resource.kind === 'missing') {
         token.rendered = `<span class="article-embed-missing">${escapeHtml(resource.message)}</span>`;
+      } else if (resource.kind === 'video') {
+        const rawTitle = labels[0]?.trim() ?? '';
+        const rawPoster = labels.slice(1).join('|').trim();
+        let resolvedPoster: string | undefined;
+        if (rawPoster) {
+          const posterResource = resources.resolveEmbed(rawPoster, options.documentKey);
+          if (posterResource.kind === 'file' && /^(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(posterResource.extension)) {
+            resolvedPoster = posterResource.url;
+          } else if (/^https?:\/\//i.test(rawPoster) || rawPoster.startsWith('/')) {
+            resolvedPoster = rawPoster;
+          }
+        }
+        const fetchedMeta = !resolvedPoster || !rawTitle ? await resolveBilibiliMeta(resource.bvid) : undefined;
+        const resolvedTitle = rawTitle || fetchedMeta?.title || '';
+        const finalPoster = resolvedPoster ?? fetchedMeta?.poster;
+        token.rendered = protect(renderVideoEmbed(resource, resolvedTitle, finalPoster), resolvedTitle || resource.bvid);
       } else if (resource.kind === 'file') {
         token.rendered = protect(renderFileEmbed(resource, label, inline, `${options.anchorPrefix ?? ''}${options.documentKey ?? 'article'}-embed-${embedNumber++}`), label || resource.name);
       } else {

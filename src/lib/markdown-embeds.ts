@@ -12,6 +12,7 @@ export interface EmbedDocument {
 }
 export type EmbedResource =
   | { kind: 'file'; url: string; name: string; extension: string }
+  | { kind: 'video'; provider: 'bilibili'; bvid: string }
   | { kind: 'document'; document: EmbedDocument; target?: { kind: 'heading' | 'block'; id: string; label: string; fragment: string } }
   | { kind: 'missing'; message: string };
 export interface MarkdownResources {
@@ -51,8 +52,17 @@ export function createMarkdownResources(publicDirectory: string, documents: Embe
   });
   return {
     resolveEmbed(reference, documentKey) {
+      const trimmedReference = reference.trim();
+      const bilibiliMatch = /^bilibili:(.+)$/i.exec(trimmedReference);
+      if (bilibiliMatch) {
+        const bvid = bilibiliMatch[1].trim();
+        if (!/^BV[0-9A-Za-z]{10,}$/.test(bvid)) {
+          return missing(`无效的哔哩哔哩视频编号：${reference}`);
+        }
+        return { kind: 'video', provider: 'bilibili', bvid };
+      }
       let decoded: string;
-      try { decoded = decodeURI(reference.trim()).replaceAll('\\', '/'); }
+      try { decoded = decodeURI(trimmedReference).replaceAll('\\', '/'); }
       catch { return missing(`文件路径编码有误：${reference}`); }
       if (/^https?:\/\//i.test(decoded)) {
         try {
@@ -123,4 +133,49 @@ export function renderFileEmbed(resource: Extract<EmbedResource, { kind: 'file' 
     return wrap(`<object class="article-embed-pdf" data="${url}" type="application/pdf" aria-label="${name}">${link}</object><figcaption>${link}</figcaption>`);
   }
   return inline ? link : wrap(link);
+}
+
+export function renderVideoEmbed(
+  resource: Extract<EmbedResource, { kind: 'video' }>,
+  label: string,
+  poster?: string,
+) {
+  const bvid = escapeHtml(resource.bvid);
+  const title = escapeHtml(label || `哔哩哔哩视频 ${resource.bvid}`);
+  const originHref = `https://www.bilibili.com/video/${encodeURIComponent(resource.bvid)}`;
+  const safePoster = poster && (/^https?:\/\//i.test(poster) || poster.startsWith('/')) ? escapeHtml(poster) : undefined;
+  const posterHtml = safePoster
+    ? `<img class="article-video-poster" src="${safePoster}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
+    : '';
+  return `<div class="article-embed article-video-embed${safePoster ? ' has-poster' : ''}" data-video-provider="bilibili" data-bvid="${bvid}" data-video-title="${title}"><button type="button" class="article-video-trigger" aria-label="播放哔哩哔哩视频：${title}">${posterHtml}<span class="article-video-scrim" aria-hidden="true"></span><span class="article-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon"><path d="M8 6.5v11l9.5-5.5L8 6.5Z" fill="currentColor" stroke="none" /></svg></span><span class="article-video-cta">点击加载播放</span></button><div class="article-video-bar"><span class="article-video-badge">BILIBILI</span><strong class="article-video-title">${title}</strong><a class="article-video-origin" href="${originHref}" target="_blank" rel="noreferrer noopener">去 B站原站观看 ↗</a></div></div>`;
+}
+
+type BilibiliVideoMeta = { title?: string; poster?: string };
+const bilibiliMetaCache = new Map<string, Promise<BilibiliVideoMeta | undefined>>();
+
+export function resolveBilibiliMeta(bvid: string): Promise<BilibiliVideoMeta | undefined> {
+  const cached = bilibiliMetaCache.get(bvid);
+  if (cached) return cached;
+  const task = (async (): Promise<BilibiliVideoMeta | undefined> => {
+    try {
+      const response = await fetch(`https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`, {
+        headers: {
+          'user-agent': 'Mozilla/5.0 (compatible; BlogTown/1.0)',
+          referer: 'https://www.bilibili.com/',
+        },
+        signal: AbortSignal.timeout(2500),
+      });
+      if (!response.ok) return undefined;
+      const payload = (await response.json()) as { code?: number; data?: { title?: string; pic?: string } };
+      if (payload.code !== 0 || !payload.data) return undefined;
+      const rawPic = typeof payload.data.pic === 'string' ? payload.data.pic.trim() : '';
+      const poster = rawPic ? rawPic.replace(/^http:\/\//i, 'https://') : undefined;
+      const title = typeof payload.data.title === 'string' && payload.data.title.trim() ? payload.data.title.trim() : undefined;
+      return poster || title ? { title, poster } : undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+  bilibiliMetaCache.set(bvid, task);
+  return task;
 }

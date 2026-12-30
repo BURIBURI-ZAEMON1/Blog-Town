@@ -244,5 +244,15 @@ assert.match(articleLinkHtml, /class="article-embed-image"/);
   const literalRefs = toHtml(await renderRefs('```markdown\n[[reference#引用章节]]\n![[reference#^intro]]\n段落 ^literal\n```'));
   assert.doesNotMatch(literalRefs, /class="article-content-ref|class="article-embed-note|id="article-block/);
   assert.match(literalRefs, /\^literal/);
+
+  const biliEmbedHtml = toHtml(await renderRefs('![[bilibili:BV1C9RDBDEYy|示例视频|https://example.com/poster.webp]]'));
+  assert.match(biliEmbedHtml, /data-video-provider="bilibili"/);
+  assert.match(biliEmbedHtml, /data-bvid="BV1C9RDBDEYy"/);
+  assert.match(biliEmbedHtml, /src="https:\/\/example\.com\/poster\.webp"[^>]*referrerpolicy="no-referrer"/);
+  assert.match(biliEmbedHtml, /href="https:\/\/www\.bilibili\.com\/video\/BV1C9RDBDEYy"/);
+  assert.match(biliEmbedHtml, /去 B站原站观看 ↗/);
+  const biliInlineHtml = toHtml(await renderRefs('[[bilibili:BV1C9RDBDEYy|视频链接]]'));
+  assert.match(biliInlineHtml, /href="https:\/\/www\.bilibili\.com\/video\/BV1C9RDBDEYy"[^>]*>视频链接/);
+  assert.equal(refResources.resolveEmbed('bilibili:not-a-bvid').kind, 'missing');
 } finally { rmSync(publicDir, { recursive: true, force: true }); }
 console.log('Markdown verification passed: line breaks, GFM, callouts, highlighting, MathJax, Pele, references, and HTML safety.');
